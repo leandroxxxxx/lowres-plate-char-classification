@@ -6,28 +6,21 @@ Single-character optical character recognition (OCR) classifier for single-line 
 
 Each input sample is a single character crop spanning from the top edge to the bottom edge of the license plate at a fixed **9:16 aspect ratio** (`width:height`). Because vertical bounds are preserved, vertical pixel positioning carries strong discriminative spatial cues (e.g., `Y` concentrates near the center, while `T` and `P` concentrate near the top).
 
-This repository is being incrementally refactored from an exploratory Google Colab prototype (`lowres_plate_char_classification.py`) into a modular, maintainable Python package.
+This repository is being incrementally refactored from an exploratory Google Colab prototype (`lowres_plate_char_classification.py`) into a modular, maintainable Python package using **Keras**.
 
 ## Design Philosophy
 
-- **Problem-agnostic core (`src/plate_char_cls/`):** Core utilities, configuration schemas, data pipelines, models, training, and evaluation are designed to avoid hardcoding license-plate assumptions, making the codebase easy to reuse on other image classification tasks.
-- **Configuration-driven experiments (`configs/`):** Domain-specific details (class vocabulary, excluded labels, input dimensions, channel count, manifest column names, split strategy, and expected confused pairs) live in YAML files rather than Python code.
-- **Reproducible artifacts (`artifacts/`):** Checkpoints, split tables, normalization statistics, metrics, and configuration snapshots are stored per run.
+- **Problem-agnostic package (`src/vision_cls/`):** Core utilities, configuration schemas, EDA, preprocessing, models, training, and evaluation avoid hardcoding license-plate assumptions so the package can be reused across other image classification projects.
+- **Configuration-driven experiments (`configs/`):** Domain-specific details (expected class vocabulary, classes to exclude, input dimensions, channel count, manifest column names, split strategy, and expected confused pairs) live in YAML files rather than Python code.
+- **Strict stage separation:** Raw-data validation & EDA, pre-training preprocessing & normalization, model training, and evaluation are isolated into independent stages.
+- **Reproducible artifacts (`artifacts/`):** EDA reports, plots, split tables, normalization stats, checkpoints, and metrics are stored cleanly under `artifacts/`.
 
 ## Dataset & Active Classes
 
-- **Input format:** 1-channel grayscale crops resized to `36×64` (small) or `45×80` (large).
-- **Fixed class vocabulary (36):** Indices `0–25` for `A–Z` and `26–35` for `0–9`, preserving output-head compatibility as rare classes receive more data.
-- **Active classes (30):** 10 digits (`0–9`) and 20 letters.
-- **Inactive / excluded classes (6):** `M` (zero samples in dataset) and `Z`, `K`, `X`, `W`, `L` (excluded due to severe sample scarcity; masked out with $-\infty$ logits during training and evaluation).
-- **Random-guess baselines:** `1/30` (3.33%) overall, `1/10` (10.0%) for digits, and `1/20` (5.0%) for letters.
-
-## Baseline Setup (`v1`)
-
-- **Architecture:** ImageNet-pretrained `ResNet18` adapted for 1-channel grayscale input (first-layer RGB weights summed) with a 36-class linear head.
-- **Data Splitting:** Supports both group-based splitting (`GroupShuffleSplit` by `group_id` to prevent frame-level leakage from the same vehicle) and crop-level stratified splitting (`70/15/15`).
-- **Training:** Masked cross-entropy loss over active classes, `AdamW`, cosine or one-cycle LR scheduling, automatic mixed precision (AMP), early stopping, and optional inverse-frequency class weighting.
-- **Diagnostics:** Overall and type-isolated (letters vs. digits) Top-1 / Top-3 / balanced accuracy, confusion matrices, cross-type confusion analysis (`O/0`, `I/1`, `B/8`, `S/5`), degradation-band breakdown (`orig_h` quantiles), and pixel-space kNN / Logistic Regression leakage baselines.
+- **Data location:** Local files under `data/` (`data/manifest.csv` and `data/img/`).
+- **Input format:** 1-channel grayscale crops resized during preprocessing to `36×64` (small) or `45×80` (large).
+- **Expected vocabulary (36):** `A–Z` and `0–9`.
+- **Missing / scarce classes:** Raw EDA automatically identifies classes with zero samples (e.g., `M`) and classes below a configurable sample threshold (e.g., `Z`, `K`, `X`, `W`, `L`), which are excluded manually during the preprocessing stage so the classifier trains only on active classes without needing logit masks.
 
 ## Installation
 
@@ -45,6 +38,16 @@ pip install -e ".[dev]"
 
 > `pyproject.toml` is the single source of truth for dependencies; `requirements.txt` delegates to it via `-e .`.
 
+## Quickstart — Raw Data EDA
+
+Place `manifest.csv` and the `img/` folder under `data/` (or adjust `paths` in `configs/baseline.yaml`), then run:
+
+```bash
+python scripts/run_eda.py --config configs/baseline.yaml
+```
+
+This runs read-only integrity checks and exploratory diagnostics without modifying the raw data, saving `artifacts/eda/eda_report.json` and diagnostic plots to `artifacts/eda/`.
+
 ## Project Structure
 
 > **Note:** This repository is currently mid-refactoring. Items marked *(planned)* will be added in upcoming milestones.
@@ -52,22 +55,27 @@ pip install -e ".[dev]"
 ```text
 lowres-plate-char-classification/
 ├── configs/
-│   └── baseline.yaml                 # Problem-specific baseline experiment configuration
-├── data/                             # Local raw & extracted dataset (gitignored)
-├── artifacts/                        # Checkpoints, splits, metrics & figures (gitignored)
-├── scripts/                          # CLI entrypoints for each pipeline stage (planned)
+│   └── baseline.yaml                 # Problem-specific baseline configuration
+├── data/                             # Local raw manifest and images (gitignored)
+├── artifacts/                        # EDA reports, plots, splits, checkpoints & metrics (gitignored)
+├── scripts/
+│   └── run_eda.py                    # CLI entrypoint for raw-data validation & EDA
 ├── src/
-│   └── plate_char_cls/
+│   └── vision_cls/
 │       ├── __init__.py
 │       ├── config.py                 # Typed, problem-agnostic YAML config loader & validator
 │       ├── utils/
-│       │   ├── reproducibility.py    # Seeding, device detection, AMP & environment summary
+│       │   ├── reproducibility.py    # Seeding, GPU detection, mixed precision & env summary
 │       │   └── io.py                 # Directory, JSON, and optional backup helpers
-│       ├── data/                     # Acquisition, manifest, labels, splits, dataset (planned)
-│       ├── models/                   # Model registry, backbones & classical baselines (planned)
-│       ├── training/                 # Losses, class weights & trainer loop (planned)
-│       ├── evaluation/               # Metrics, quantile bands & error analysis (planned)
-│       └── visualization/            # Plotting utilities (planned)
+│       ├── data/
+│       │   ├── raw_loader.py         # Read-only local manifest loading & image path resolution
+│       │   └── eda.py                # Pure raw-data EDA metrics & integrity checks
+│       ├── visualization/
+│       │   └── eda_plots.py          # Diagnostic EDA figures saved to disk
+│       ├── preprocessing/            # Filtering, splitting, resizing & normalization (planned)
+│       ├── models/                   # Keras model builders & classical baselines (planned)
+│       ├── training/                 # Training loop, callbacks & class weights (planned)
+│       └── evaluation/               # Metrics, confusion matrices & error analysis (planned)
 ├── tests/                            # Automated pytest suite (planned)
 ├── lowres_plate_char_classification.py  # Original monolithic Colab script (reference during migration)
 ├── pyproject.toml
@@ -77,8 +85,8 @@ lowres-plate-char-classification/
 
 ## Refactoring Progress
 
-- [x] **Part 1 — Project Foundation:** Packaging (`pyproject.toml`, `requirements.txt`), `.gitignore`, typed problem-agnostic configuration (`config.py`, `configs/baseline.yaml`), reproducibility & I/O utilities.
-- [ ] **Part 2 — Data Pipeline:** Acquisition, manifest validation, label encoding, group/stratified splitting, preprocessing & PyTorch Dataset/DataLoaders.
-- [ ] **Part 3 — Models & Training:** Model factory/ResNet18 grayscale adaptation, masked loss, class weights, trainer loop & training CLI.
-- [ ] **Part 4 — Evaluation & Visualization:** Metrics, confusion matrices, quantile-band analysis, error analysis & plotting.
-- [ ] **Part 5 — Baselines & Tests:** Pixel-space kNN/LogReg baselines, leakage diagnostics & `pytest` test suite.
+- [x] **Part 1 — Project Foundation:** Generic `vision_cls` package layout (`pyproject.toml`, `requirements.txt`), `.gitignore`, typed problem-agnostic YAML config (`config.py`, `configs/baseline.yaml`), Keras reproducibility & I/O utilities.
+- [x] **Part 2 — Raw Data Loading & EDA:** Read-only local manifest validation, image path resolution, missing/scarce class detection, image header & geometry inspection, group monotonicity analysis, EDA plots, and `scripts/run_eda.py`.
+- [ ] **Part 3 — Preprocessing & Normalization (Pre-training):** Label cleanup & manual class exclusion, label-to-index encoding, group/stratified splits, deterministic resizing, train-only normalization stats & dataset preparation.
+- [ ] **Part 4 — Models & Training (Keras):** Keras model builders, training pipeline, callbacks, optional class weighting & training CLI.
+- [ ] **Part 5 — Evaluation, Error Analysis, Baselines & Tests:** Test metrics, degradation/quantile bands, confusion & error analysis, classical baselines (kNN/LogReg) & `pytest` test suite.

@@ -10,6 +10,7 @@ import yaml
 
 VALID_SPLIT_STRATEGIES = {"group", "stratified"}
 VALID_SCHEDULERS = {"cosine", "onecycle"}
+VALID_TRENDS = {"decreasing", "increasing"}
 
 
 @dataclass
@@ -28,11 +29,10 @@ class ExperimentConfig:
 
 @dataclass
 class PathsConfig:
-    """Filesystem layout for datasets, outputs, and optional backups."""
+    """Local filesystem layout for datasets, outputs, and optional backups."""
 
     data_dir: str = "data"
     manifest_file: str = "manifest.csv"
-    archive_file: str | None = None
     images_dir: str = "img"
     artifacts_dir: str = "artifacts"
     backup_dir: str | None = None
@@ -44,10 +44,6 @@ class PathsConfig:
     @property
     def manifest_path(self) -> Path:
         return self.data_path / self.manifest_file
-
-    @property
-    def archive_path(self) -> Path | None:
-        return self.data_path / self.archive_file if self.archive_file is not None else None
 
     @property
     def images_path(self) -> Path:
@@ -63,25 +59,20 @@ class PathsConfig:
 
 
 @dataclass
-class AcquisitionConfig:
-    """External dataset source identifiers and extraction options."""
-
-    manifest_source_id: str | None = None
-    dataset_source_id: str | None = None
-    force_extract: bool = False
-
-
-@dataclass
 class DataConfig:
-    """Dataset schema, class space, and image input geometry."""
+    """Dataset schema, expected class vocabulary, and target image geometry."""
 
-    # Optional fixed ordered class vocabulary. When None, classes are inferred from the manifest.
+    # Optional expected class list (used in EDA to detect missing classes).
+    # When None, classes are discovered directly from the manifest.
     classes: list[str] | None = None
+    # Classes to exclude manually during pre-training preprocessing.
     excluded_labels: list[str] = field(default_factory=list)
     # Target image dimensions as (width, height).
     input_size: tuple[int, int] = (36, 64)
     in_channels: int = 1
     normalize_labels_upper: bool = True
+    # Valid image extensions to index in the local images directory.
+    image_extensions: tuple[str, ...] = (".png", ".jpg", ".jpeg")
 
     # Manifest column names (overridable per dataset).
     id_col: str = "sample_id"
@@ -102,6 +93,13 @@ class DataConfig:
 
         if self.in_channels <= 0:
             raise ValueError(f"data.in_channels must be positive, got {self.in_channels}.")
+
+        self.image_extensions = tuple(
+            ext.lower() if ext.startswith(".") else f".{ext.lower()}"
+            for ext in self.image_extensions
+        )
+        if not self.image_extensions:
+            raise ValueError("data.image_extensions must contain at least one extension.")
 
         normalize = (lambda s: s.strip().upper()) if self.normalize_labels_upper else str.strip
         self.excluded_labels = [normalize(str(label)) for label in self.excluded_labels]
@@ -124,6 +122,64 @@ class DataConfig:
     @property
     def num_classes(self) -> int | None:
         return len(self.classes) if self.classes is not None else None
+
+
+@dataclass
+class EdaConfig:
+    """Raw-data exploratory analysis and diagnostic plot settings."""
+
+    # Flag classes with fewer than this many raw samples as scarce candidates for exclusion.
+    min_samples_threshold: int | None = None
+    # Optional manifest columns recording original image width and height before any resizing.
+    orig_w_col: str | None = None
+    orig_h_col: str | None = None
+    # Optional expected width/height aspect ratio and relative tolerance (e.g. 0.5625, 0.05).
+    expected_aspect_ratio: float | None = None
+    aspect_ratio_tol: float = 0.05
+    # Optional numeric column analyzed via quantiles and used for extreme-example grids.
+    size_feature_col: str | None = None
+    # Optional sequence/order column for per-group Spearman monotonicity checks.
+    order_col: str | None = None
+    expected_trend: str | None = None
+    monotonicity_threshold: float = 0.5
+    n_quantile_bands: int = 4
+    top_groups_to_plot: int = 4
+    save_plots: bool = True
+    show_plots: bool = False
+
+    def __post_init__(self) -> None:
+        if self.min_samples_threshold is not None and self.min_samples_threshold <= 0:
+            raise ValueError(
+                "eda.min_samples_threshold must be positive or None, "
+                f"got {self.min_samples_threshold}."
+            )
+        if self.expected_aspect_ratio is not None and self.expected_aspect_ratio <= 0:
+            raise ValueError(
+                "eda.expected_aspect_ratio must be positive or None, "
+                f"got {self.expected_aspect_ratio}."
+            )
+        if self.aspect_ratio_tol <= 0:
+            raise ValueError(
+                f"eda.aspect_ratio_tol must be positive, got {self.aspect_ratio_tol}."
+            )
+        if self.expected_trend is not None and self.expected_trend not in VALID_TRENDS:
+            raise ValueError(
+                f"Unknown eda.expected_trend '{self.expected_trend}'. "
+                f"Expected one of {sorted(VALID_TRENDS)} or None."
+            )
+        if not (0.0 <= self.monotonicity_threshold <= 1.0):
+            raise ValueError(
+                "eda.monotonicity_threshold must be in [0, 1], "
+                f"got {self.monotonicity_threshold}."
+            )
+        if self.n_quantile_bands < 2:
+            raise ValueError(
+                f"eda.n_quantile_bands must be at least 2, got {self.n_quantile_bands}."
+            )
+        if self.top_groups_to_plot < 1:
+            raise ValueError(
+                f"eda.top_groups_to_plot must be at least 1, got {self.top_groups_to_plot}."
+            )
 
 
 @dataclass
@@ -179,7 +235,6 @@ class TrainingConfig:
     weight_decay: float = 1e-2
     scheduler: str = "cosine"
     early_stop_patience: int | None = 8
-    num_workers: int = 0
     use_amp: bool = True
     use_class_weights: bool = False
     class_weight_power: float = 1.0
@@ -205,8 +260,6 @@ class TrainingConfig:
                 "training.early_stop_patience must be positive or None, "
                 f"got {self.early_stop_patience}."
             )
-        if self.num_workers < 0:
-            raise ValueError(f"training.num_workers must be non-negative, got {self.num_workers}.")
         if self.class_weight_power < 0:
             raise ValueError(
                 f"training.class_weight_power must be non-negative, got {self.class_weight_power}."
@@ -218,10 +271,8 @@ class EvaluationConfig:
     """Post-training evaluation, quantile-band slicing, and error-analysis settings."""
 
     top_k: int = 3
-    # Optional numeric manifest column used to slice metrics into quantile bands (e.g. "orig_h").
     band_col: str | None = None
     n_bands: int = 4
-    # Optional pairs of class labels to inspect specifically during error analysis.
     expected_confused_pairs: list[tuple[str, str]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
@@ -245,8 +296,8 @@ class Config:
 
     experiment: ExperimentConfig = field(default_factory=ExperimentConfig)
     paths: PathsConfig = field(default_factory=PathsConfig)
-    acquisition: AcquisitionConfig = field(default_factory=AcquisitionConfig)
     data: DataConfig = field(default_factory=DataConfig)
+    eda: EdaConfig = field(default_factory=EdaConfig)
     split: SplitConfig = field(default_factory=SplitConfig)
     model: ModelConfig = field(default_factory=ModelConfig)
     training: TrainingConfig = field(default_factory=TrainingConfig)
@@ -260,6 +311,11 @@ class Config:
     def run_artifacts_dir(self) -> Path:
         """Directory for artifacts produced by the current experiment run."""
         return self.paths.artifacts_path / self.experiment.run_name
+
+    @property
+    def eda_artifacts_dir(self) -> Path:
+        """Directory for raw-data EDA reports and figures."""
+        return self.paths.artifacts_path / "eda"
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize the configuration tree to YAML-safe plain Python primitives."""
@@ -306,8 +362,8 @@ def load_config(path: str | Path) -> Config:
     expected_sections = {
         "experiment": ExperimentConfig,
         "paths": PathsConfig,
-        "acquisition": AcquisitionConfig,
         "data": DataConfig,
+        "eda": EdaConfig,
         "split": SplitConfig,
         "model": ModelConfig,
         "training": TrainingConfig,

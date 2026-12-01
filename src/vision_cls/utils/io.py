@@ -34,7 +34,7 @@ def load_json(path: str | Path) -> dict[str, Any]:
 
 
 def backup_file(src: str | Path, backup_dir: str | Path | None) -> Path | None:
-    """Copy a file into an optional backup directory (e.g. mounted cloud storage).
+    """Copy a file into an optional backup directory.
 
     Returns the destination path when a backup is written, or None when disabled.
     """
