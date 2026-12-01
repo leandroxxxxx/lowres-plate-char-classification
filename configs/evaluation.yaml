@@ -1,0 +1,21 @@
+# Post-training evaluation, quantile-band slicing, and error-analysis configuration.
+dataset_config: "configs/dataset.yaml"
+
+evaluation:
+  top_k: 3
+  band_col: "orig_h"
+  n_bands: 4
+  expected_confused_pairs:
+    - ["R", "P"]
+    - ["D", "O"]
+    - ["D", "Q"]
+    - ["O", "Q"]
+    - ["C", "G"]
+    - ["E", "F"]
+    - ["3", "8"]
+    - ["5", "6"]
+    - ["1", "7"]
+    - ["B", "8"]
+    - ["I", "1"]
+    - ["O", "0"]
+    - ["S", "5"]

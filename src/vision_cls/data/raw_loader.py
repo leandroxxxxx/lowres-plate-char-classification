@@ -8,22 +8,24 @@ from typing import Any
 
 import pandas as pd
 
-from vision_cls.config import Config
+from vision_cls.config import DatasetConfig
 
 
-def _collect_required_columns(config: Config) -> list[str]:
-    """Build the deduplicated list of manifest columns referenced by the config."""
-    candidates = [
-        config.data.id_col,
-        config.data.path_col,
-        config.data.label_col,
-        config.data.group_col,
-        config.data.type_col,
-        config.eda.orig_w_col,
-        config.eda.orig_h_col,
-        config.eda.size_feature_col,
-        config.eda.order_col,
+def _collect_required_columns(
+    dataset_cfg: DatasetConfig,
+    extra_required_cols: list[str | None] | None = None,
+) -> list[str]:
+    """Build the deduplicated list of manifest columns required by the caller."""
+    candidates: list[str | None] = [
+        dataset_cfg.data.id_col,
+        dataset_cfg.data.path_col,
+        dataset_cfg.data.label_col,
+        dataset_cfg.data.group_col,
+        dataset_cfg.data.type_col,
     ]
+    if extra_required_cols:
+        candidates.extend(extra_required_cols)
+
     seen: set[str] = set()
     ordered: list[str] = []
     for col in candidates:
@@ -33,24 +35,27 @@ def _collect_required_columns(config: Config) -> list[str]:
     return ordered
 
 
-def load_raw_manifest(config: Config) -> tuple[pd.DataFrame, dict[str, Any]]:
+def load_raw_manifest(
+    dataset_cfg: DatasetConfig,
+    extra_required_cols: list[str | None] | None = None,
+) -> tuple[pd.DataFrame, dict[str, Any]]:
     """Load the local CSV manifest without filtering or mutating sample labels.
 
     Textual identifier/label columns are read explicitly as strings so values like
     "0" or "01" are never silently coerced into integers.
     """
-    manifest_path = config.paths.manifest_path
+    manifest_path = dataset_cfg.paths.manifest_path
     if not manifest_path.exists():
         raise FileNotFoundError(f"Manifest file not found: {manifest_path}")
 
     text_cols = [
         col
         for col in (
-            config.data.id_col,
-            config.data.path_col,
-            config.data.label_col,
-            config.data.group_col,
-            config.data.type_col,
+            dataset_cfg.data.id_col,
+            dataset_cfg.data.path_col,
+            dataset_cfg.data.label_col,
+            dataset_cfg.data.group_col,
+            dataset_cfg.data.type_col,
         )
         if col is not None
     ]
@@ -58,7 +63,7 @@ def load_raw_manifest(config: Config) -> tuple[pd.DataFrame, dict[str, Any]]:
 
     df = pd.read_csv(manifest_path, dtype=dtype_map)
 
-    required_cols = _collect_required_columns(config)
+    required_cols = _collect_required_columns(dataset_cfg, extra_required_cols)
     missing_cols = [col for col in required_cols if col not in df.columns]
     if missing_cols:
         raise ValueError(
@@ -68,7 +73,7 @@ def load_raw_manifest(config: Config) -> tuple[pd.DataFrame, dict[str, Any]]:
 
     null_counts = {col: int(df[col].isna().sum()) for col in required_cols}
     total_nulls = int(sum(null_counts.values()))
-    id_col = config.data.id_col
+    id_col = dataset_cfg.data.id_col
     duplicate_ids = int(df[id_col].duplicated().sum())
 
     summary: dict[str, Any] = {

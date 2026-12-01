@@ -8,9 +8,10 @@ version = "0.1.0"
 description = "Modular, problem-agnostic image classification pipeline."
 readme = "README.md"
 requires-python = ">=3.10"
+# Common lightweight dependencies shared across offline EDA, preprocessing, and evaluation.
+# Heavy deep-learning dependencies (Keras, TensorFlow) live in src/vision_cls/training/requirements.txt
+# so offline workflows avoid downloading large training stacks.
 dependencies = [
-    "keras>=3.0.0",
-    "tensorflow>=2.16.0",
     "numpy>=1.24.0",
     "pandas>=2.0.0",
     "scikit-learn>=1.3.0",

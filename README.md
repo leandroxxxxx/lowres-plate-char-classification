@@ -10,24 +10,30 @@ This repository is being incrementally refactored from an exploratory Google Col
 
 ## Design Philosophy
 
-- **Problem-agnostic package (`src/vision_cls/`):** Core utilities, configuration schemas, EDA, preprocessing, models, training, and evaluation avoid hardcoding license-plate assumptions so the package can be reused across other image classification projects.
-- **Configuration-driven experiments (`configs/`):** Domain-specific details (expected class vocabulary, classes to exclude, input dimensions, channel count, manifest column names, split strategy, and expected confused pairs) live in YAML files rather than Python code.
-- **Strict stage separation:** Raw-data validation & EDA, pre-training preprocessing & normalization, model training, and evaluation are isolated into independent stages.
-- **Reproducible artifacts (`artifacts/`):** EDA reports, plots, split tables, normalization stats, checkpoints, and metrics are stored cleanly under `artifacts/`.
+- **Problem-agnostic package (`src/vision_cls/`):** Core utilities, configuration schemas, EDA, preprocessing, training, and evaluation avoid hardcoding license-plate assumptions so the package can be reused across other image classification projects.
+- **Single-responsibility configs (`configs/`):** Shared dataset/path definitions live in `configs/dataset.yaml`, stage configs live in dedicated YAML files (`eda.yaml`, `preprocessing.yaml`, `evaluation.yaml`), and `configs/training/` holds experiment-specific training YAMLs (`baseline.yaml`, etc.).
+- **Lean base dependencies + heavy training stack isolated:** `pyproject.toml` holds common lightweight packages (`numpy`, `pandas`, `scikit-learn`, `opencv-python`, `Pillow`, `matplotlib`, `PyYAML`) for offline EDA, preprocessing, and evaluation. Heavy deep-learning packages (`keras`, `tensorflow`) live separately in `src/vision_cls/training/requirements.txt`.
+- **Strict stage separation:** Raw-data validation & EDA, pre-training preprocessing & normalization, model training, and evaluation are isolated into independent stages communicating through artifacts.
 
 ## Dataset & Active Classes
 
 - **Data location:** Local files under `data/` (`data/manifest.csv` and `data/img/`).
 - **Input format:** 1-channel grayscale crops resized during preprocessing to `36×64` (small) or `45×80` (large).
 - **Expected vocabulary (36):** `A–Z` and `0–9`.
-- **Missing / scarce classes:** Raw EDA automatically identifies classes with zero samples (e.g., `M`) and classes below a configurable sample threshold (e.g., `Z`, `K`, `X`, `W`, `L`), which are excluded manually during the preprocessing stage so the classifier trains only on active classes without needing logit masks.
+- **Missing / scarce classes:** Raw EDA identifies classes with zero samples (e.g., `M`) and classes below a configurable threshold (e.g., `Z`, `K`, `X`, `W`, `L`), which are excluded manually during preprocessing (`configs/preprocessing.yaml`) so the model trains only on active classes without needing logit masks.
 
 ## Installation
 
-Create and activate a virtual environment, then install the package and its dependencies:
+### 1. Base install (lightweight — offline EDA, preprocessing, and evaluation)
 
 ```bash
 pip install -r requirements.txt
+```
+
+### 2. Training dependencies (only when training models, e.g. GPU/online environment)
+
+```bash
+pip install -r src/vision_cls/training/requirements.txt
 ```
 
 For development tools (`pytest`, `ruff`):
@@ -36,56 +42,63 @@ For development tools (`pytest`, `ruff`):
 pip install -e ".[dev]"
 ```
 
-> `pyproject.toml` is the single source of truth for dependencies; `requirements.txt` delegates to it via `-e .`.
+## Quickstart — Raw Data EDA (Offline)
 
-## Quickstart — Raw Data EDA
-
-Place `manifest.csv` and the `img/` folder under `data/` (or adjust `paths` in `configs/baseline.yaml`), then run:
+Place `manifest.csv` and the `img/` folder under `data/` (or update `configs/dataset.yaml`), then run:
 
 ```bash
-python scripts/run_eda.py --config configs/baseline.yaml
+python scripts/run_eda.py --config configs/eda.yaml
 ```
 
-This runs read-only integrity checks and exploratory diagnostics without modifying the raw data, saving `artifacts/eda/eda_report.json` and diagnostic plots to `artifacts/eda/`.
+This runs read-only integrity checks and exploratory diagnostics without modifying raw data, saving `artifacts/eda/eda_report.json` and diagnostic plots to `artifacts/eda/`.
 
 ## Project Structure
 
-> **Note:** This repository is currently mid-refactoring. Items marked *(planned)* will be added in upcoming milestones.
+> **Note:** This repository is currently mid-refactoring. Stage folders for preprocessing, training, and evaluation already contain their separated `config.py`, while their execution modules will be added in upcoming milestones.
 
 ```text
 lowres-plate-char-classification/
 ├── configs/
-│   └── baseline.yaml                 # Problem-specific baseline configuration
-├── data/                             # Local raw manifest and images (gitignored)
-├── artifacts/                        # EDA reports, plots, splits, checkpoints & metrics (gitignored)
+│   ├── dataset.yaml                      # Shared local paths & dataset schema
+│   ├── eda.yaml                          # Raw-data EDA settings
+│   ├── preprocessing.yaml                # Exclusions, split & normalization settings
+│   ├── evaluation.yaml                   # Metrics, quantile bands & expected confused pairs
+│   └── training/
+│       └── baseline.yaml                 # Experiment-specific model & training hyperparameters
+├── data/                                 # Local raw manifest and images (gitignored)
+├── artifacts/                            # EDA reports, plots, splits, checkpoints & metrics (gitignored)
 ├── scripts/
-│   └── run_eda.py                    # CLI entrypoint for raw-data validation & EDA
+│   └── run_eda.py                        # CLI entrypoint for raw-data validation & EDA
 ├── src/
 │   └── vision_cls/
 │       ├── __init__.py
-│       ├── config.py                 # Typed, problem-agnostic YAML config loader & validator
+│       ├── config.py                     # Shared dataset/paths schema & YAML utilities
 │       ├── utils/
-│       │   ├── reproducibility.py    # Seeding, GPU detection, mixed precision & env summary
-│       │   └── io.py                 # Directory, JSON, and optional backup helpers
+│       │   ├── reproducibility.py        # Seeding, GPU detection, mixed precision & env summary
+│       │   └── io.py                     # Directory, JSON, and optional backup helpers
 │       ├── data/
-│       │   ├── raw_loader.py         # Read-only local manifest loading & image path resolution
-│       │   └── eda.py                # Pure raw-data EDA metrics & integrity checks
+│       │   ├── config.py                 # EDA config schema & loader
+│       │   ├── raw_loader.py             # Read-only local manifest loading & image resolution
+│       │   └── eda.py                    # Pure raw-data EDA metrics & integrity checks
 │       ├── visualization/
-│       │   └── eda_plots.py          # Diagnostic EDA figures saved to disk
-│       ├── preprocessing/            # Filtering, splitting, resizing & normalization (planned)
-│       ├── models/                   # Keras model builders & classical baselines (planned)
-│       ├── training/                 # Training loop, callbacks & class weights (planned)
-│       └── evaluation/               # Metrics, confusion matrices & error analysis (planned)
-├── tests/                            # Automated pytest suite (planned)
-├── lowres_plate_char_classification.py  # Original monolithic Colab script (reference during migration)
-├── pyproject.toml
-├── requirements.txt
+│       │   └── eda_plots.py              # Diagnostic EDA figures saved to disk
+│       ├── preprocessing/
+│       │   └── config.py                 # Preprocessing/split/normalization config schema
+│       ├── training/
+│       │   ├── config.py                 # Model & training config schema
+│       │   └── requirements.txt          # Heavy training-only packages (keras, tensorflow)
+│       └── evaluation/
+│           └── config.py                 # Evaluation config schema
+├── tests/                                # Automated pytest suite (planned)
+├── lowres_plate_char_classification.py   # Original monolithic Colab script (reference during migration)
+├── pyproject.toml                        # Common lightweight dependencies & tool config
+├── requirements.txt                      # Delegates to pyproject.toml via `-e .`
 └── README.md
 ```
 
 ## Refactoring Progress
 
-- [x] **Part 1 — Project Foundation:** Generic `vision_cls` package layout (`pyproject.toml`, `requirements.txt`), `.gitignore`, typed problem-agnostic YAML config (`config.py`, `configs/baseline.yaml`), Keras reproducibility & I/O utilities.
+- [x] **Part 1 — Project Foundation:** Generic `vision_cls` package layout, lean common `pyproject.toml`, isolated training `requirements.txt`, separated per-stage configs, and core utilities.
 - [x] **Part 2 — Raw Data Loading & EDA:** Read-only local manifest validation, image path resolution, missing/scarce class detection, image header & geometry inspection, group monotonicity analysis, EDA plots, and `scripts/run_eda.py`.
 - [ ] **Part 3 — Preprocessing & Normalization (Pre-training):** Label cleanup & manual class exclusion, label-to-index encoding, group/stratified splits, deterministic resizing, train-only normalization stats & dataset preparation.
 - [ ] **Part 4 — Models & Training (Keras):** Keras model builders, training pipeline, callbacks, optional class weighting & training CLI.

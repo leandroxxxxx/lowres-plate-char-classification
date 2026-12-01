@@ -9,7 +9,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from vision_cls.config import Config
+from vision_cls.data.config import EdaJobConfig
 from vision_cls.utils.io import ensure_dir
 
 
@@ -240,20 +240,22 @@ def plot_top_group_trends(
 
 def generate_eda_plots(
     df: pd.DataFrame,
-    config: Config,
+    config: EdaJobConfig,
     output_dir: str | Path,
     resolved_col: str = "resolved_path",
     show: bool = False,
 ) -> list[Path]:
     """Generate and save all applicable raw-data EDA plots for the given configuration."""
+    data_cfg = config.dataset.data
+    eda_cfg = config.eda
     out_dir = ensure_dir(output_dir)
     saved: list[Path] = []
 
     p1 = plot_class_counts(
         df=df,
-        label_col=config.data.label_col,
-        normalize_upper=config.data.normalize_labels_upper,
-        min_samples_threshold=config.eda.min_samples_threshold,
+        label_col=data_cfg.label_col,
+        normalize_upper=data_cfg.normalize_labels_upper,
+        min_samples_threshold=eda_cfg.min_samples_threshold,
         save_path=out_dir / "class_counts.png",
         show=show,
     )
@@ -262,9 +264,9 @@ def generate_eda_plots(
 
     p2 = plot_size_and_ratio_histograms(
         df=df,
-        size_col=config.eda.size_feature_col,
-        target_height=config.data.input_h,
-        expected_aspect_ratio=config.eda.expected_aspect_ratio,
+        size_col=eda_cfg.size_feature_col,
+        target_height=data_cfg.input_h,
+        expected_aspect_ratio=eda_cfg.expected_aspect_ratio,
         save_path=out_dir / "size_and_aspect_ratio.png",
         show=show,
     )
@@ -273,11 +275,11 @@ def generate_eda_plots(
 
     p3 = plot_class_extremes_grid(
         df=df,
-        label_col=config.data.label_col,
+        label_col=data_cfg.label_col,
         path_col=resolved_col,
-        sort_col=config.eda.size_feature_col,
-        in_channels=config.data.in_channels,
-        normalize_upper=config.data.normalize_labels_upper,
+        sort_col=eda_cfg.size_feature_col,
+        in_channels=data_cfg.in_channels,
+        normalize_upper=data_cfg.normalize_labels_upper,
         save_path=out_dir / "class_extremes_grid.png",
         show=show,
     )
@@ -285,20 +287,20 @@ def generate_eda_plots(
         saved.append(p3)
 
     if (
-        config.data.group_col is not None
-        and config.eda.order_col is not None
-        and config.eda.size_feature_col is not None
+        data_cfg.group_col is not None
+        and eda_cfg.order_col is not None
+        and eda_cfg.size_feature_col is not None
         and all(
             c in df.columns
-            for c in (config.data.group_col, config.eda.order_col, config.eda.size_feature_col)
+            for c in (data_cfg.group_col, eda_cfg.order_col, eda_cfg.size_feature_col)
         )
     ):
         p4 = plot_top_group_trends(
             df=df,
-            group_col=config.data.group_col,
-            order_col=config.eda.order_col,
-            value_col=config.eda.size_feature_col,
-            top_k=config.eda.top_groups_to_plot,
+            group_col=data_cfg.group_col,
+            order_col=eda_cfg.order_col,
+            value_col=eda_cfg.size_feature_col,
+            top_k=eda_cfg.top_groups_to_plot,
             save_path=out_dir / "top_group_trends.png",
             show=show,
         )

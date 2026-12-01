@@ -1,0 +1,20 @@
+# Raw-data exploratory data analysis (EDA) configuration.
+dataset_config: "configs/dataset.yaml"
+
+eda:
+  # Flag classes below this sample count as candidates for manual exclusion in preprocessing.
+  min_samples_threshold: 50
+  orig_w_col: "orig_w"
+  orig_h_col: "orig_h"
+  # Expected 9:16 aspect ratio (width / height = 0.5625) with 5% relative tolerance.
+  expected_aspect_ratio: 0.5625
+  aspect_ratio_tol: 0.05
+  size_feature_col: "orig_h"
+  order_col: "frame_index"
+  # Plates shrink as the vehicle moves away -> expected decreasing trend along frame_index.
+  expected_trend: "decreasing"
+  monotonicity_threshold: 0.5
+  n_quantile_bands: 4
+  top_groups_to_plot: 4
+  save_plots: true
+  show_plots: false

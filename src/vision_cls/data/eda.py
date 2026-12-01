@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 from PIL import Image
 
-from vision_cls.config import Config
+from vision_cls.data.config import EdaJobConfig
 
 
 def analyze_class_distribution(
@@ -297,26 +297,28 @@ def analyze_group_monotonicity(
 
 def run_eda(
     df: pd.DataFrame,
-    config: Config,
+    config: EdaJobConfig,
     resolved_col: str = "resolved_path",
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
     """Run all configured raw-data EDA checks and return enriched metadata plus report."""
+    data_cfg = config.dataset.data
+    eda_cfg = config.eda
     report: dict[str, Any] = {}
 
     report["class_distribution"] = analyze_class_distribution(
         df=df,
-        label_col=config.data.label_col,
-        expected_classes=config.data.classes,
-        min_samples_threshold=config.eda.min_samples_threshold,
-        normalize_upper=config.data.normalize_labels_upper,
-        type_col=config.data.type_col,
+        label_col=data_cfg.label_col,
+        expected_classes=data_cfg.classes,
+        min_samples_threshold=eda_cfg.min_samples_threshold,
+        normalize_upper=data_cfg.normalize_labels_upper,
+        type_col=data_cfg.type_col,
     )
 
-    if config.data.group_col is not None and config.data.group_col in df.columns:
-        group_counts = df[config.data.group_col].value_counts()
+    if data_cfg.group_col is not None and data_cfg.group_col in df.columns:
+        group_counts = df[data_cfg.group_col].value_counts()
         top_shares = (group_counts / max(len(df), 1)).head(5)
         report["groups"] = {
-            "group_col": config.data.group_col,
+            "group_col": data_cfg.group_col,
             "n_groups": int(len(group_counts)),
             "min_samples_per_group": int(group_counts.min()) if len(group_counts) else 0,
             "median_samples_per_group": float(group_counts.median()) if len(group_counts) else 0.0,
@@ -327,35 +329,35 @@ def run_eda(
     enriched_df, header_summary = inspect_image_headers(
         df=df,
         path_col=resolved_col,
-        orig_w_col=config.eda.orig_w_col,
-        orig_h_col=config.eda.orig_h_col,
-        expected_aspect_ratio=config.eda.expected_aspect_ratio,
-        aspect_ratio_tol=config.eda.aspect_ratio_tol,
+        orig_w_col=eda_cfg.orig_w_col,
+        orig_h_col=eda_cfg.orig_h_col,
+        expected_aspect_ratio=eda_cfg.expected_aspect_ratio,
+        aspect_ratio_tol=eda_cfg.aspect_ratio_tol,
     )
     report["image_headers"] = header_summary
 
-    size_col = config.eda.size_feature_col
+    size_col = eda_cfg.size_feature_col
     if size_col is not None and size_col in enriched_df.columns:
         report["size_feature"] = analyze_numeric_feature(
             df=enriched_df,
             col=size_col,
-            target_value=config.data.input_h,
-            n_bands=config.eda.n_quantile_bands,
+            target_value=data_cfg.input_h,
+            n_bands=eda_cfg.n_quantile_bands,
         )
 
     if (
-        config.data.group_col is not None
-        and config.eda.order_col is not None
+        data_cfg.group_col is not None
+        and eda_cfg.order_col is not None
         and size_col is not None
-        and all(c in enriched_df.columns for c in (config.data.group_col, config.eda.order_col, size_col))
+        and all(c in enriched_df.columns for c in (data_cfg.group_col, eda_cfg.order_col, size_col))
     ):
         report["group_monotonicity"] = analyze_group_monotonicity(
             df=enriched_df,
-            group_col=config.data.group_col,
-            order_col=config.eda.order_col,
+            group_col=data_cfg.group_col,
+            order_col=eda_cfg.order_col,
             value_col=size_col,
-            expected_trend=config.eda.expected_trend,
-            threshold=config.eda.monotonicity_threshold,
+            expected_trend=eda_cfg.expected_trend,
+            threshold=eda_cfg.monotonicity_threshold,
         )
 
     return enriched_df, report

@@ -6,7 +6,7 @@ import argparse
 from pathlib import Path
 from typing import Any
 
-from vision_cls.config import load_config
+from vision_cls.data.config import load_eda_config
 from vision_cls.data.eda import run_eda
 from vision_cls.data.raw_loader import load_raw_manifest, resolve_local_images
 from vision_cls.utils.io import ensure_dir, save_json
@@ -20,8 +20,14 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--config",
         type=Path,
-        default=Path("configs/baseline.yaml"),
-        help="Path to experiment YAML configuration file.",
+        default=Path("configs/eda.yaml"),
+        help="Path to the EDA YAML configuration file.",
+    )
+    parser.add_argument(
+        "--dataset-config",
+        type=Path,
+        default=None,
+        help="Optional override for the shared dataset YAML configuration file.",
     )
     parser.add_argument(
         "--output-dir",
@@ -131,15 +137,21 @@ def _print_summary(report: dict[str, Any]) -> None:
 
 def main() -> None:
     args = parse_args()
-    config = load_config(args.config)
-    output_dir = ensure_dir(args.output_dir or config.eda_artifacts_dir)
+    config = load_eda_config(args.config, dataset_config_override=args.dataset_config)
+    output_dir = ensure_dir(args.output_dir or config.output_dir)
 
-    raw_df, manifest_summary = load_raw_manifest(config)
+    extra_cols = [
+        config.eda.orig_w_col,
+        config.eda.orig_h_col,
+        config.eda.size_feature_col,
+        config.eda.order_col,
+    ]
+    raw_df, manifest_summary = load_raw_manifest(config.dataset, extra_required_cols=extra_cols)
     resolved_df, images_summary = resolve_local_images(
         df=raw_df,
-        images_dir=config.paths.images_path,
-        path_col=config.data.path_col,
-        extensions=config.data.image_extensions,
+        images_dir=config.dataset.paths.images_path,
+        path_col=config.dataset.data.path_col,
+        extensions=config.dataset.data.image_extensions,
     )
     enriched_df, eda_report = run_eda(resolved_df, config)
 

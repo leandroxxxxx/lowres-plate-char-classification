@@ -1,0 +1,21 @@
+# Pre-training preprocessing, splitting, and pixel normalization configuration.
+dataset_config: "configs/dataset.yaml"
+
+preprocessing:
+  seed: 42
+  # Classes excluded manually after inspecting raw EDA counts.
+  excluded_labels: ["Z", "K", "X", "W", "L"]
+  drop_missing_images: true
+
+split:
+  # Supported strategies: "group" (GroupShuffleSplit by data.group_col) or "stratified".
+  strategy: "group"
+  train_frac: 0.70
+  val_frac: 0.15
+  test_frac: 0.15
+
+normalization:
+  # Scale uint8 pixels [0, 255] to [0, 1] and standardize using training-split statistics only.
+  scale_to_unit: true
+  standardize: true
+  output_filename: "normalization.json"

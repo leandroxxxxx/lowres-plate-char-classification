@@ -1,0 +1,21 @@
+# Model architecture and training hyperparameters (Keras).
+dataset_config: "configs/dataset.yaml"
+
+experiment:
+  run_name: "round1_no_weights"
+  seed: 42
+
+model:
+  architecture: "resnet18"
+  use_pretrained: true
+
+training:
+  batch_size: 64
+  epochs: 30
+  learning_rate: 3.0e-4
+  weight_decay: 1.0e-2
+  scheduler: "cosine"
+  early_stop_patience: 8
+  use_amp: true
+  use_class_weights: false
+  class_weight_power: 1.0

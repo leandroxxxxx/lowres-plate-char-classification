@@ -1,0 +1,61 @@
+# Shared local paths and dataset schema referenced by all pipeline stages.
+# To adapt the pipeline to a new image classification problem, create a new dataset YAML
+# and point your stage configs to it.
+
+paths:
+  data_dir: "data"
+  manifest_file: "manifest.csv"
+  images_dir: "img"
+  artifacts_dir: "artifacts"
+  backup_dir: null
+
+data:
+  # Expected 36-class vocabulary (A-Z and 0-9), used in EDA to identify missing classes.
+  classes:
+    - "A"
+    - "B"
+    - "C"
+    - "D"
+    - "E"
+    - "F"
+    - "G"
+    - "H"
+    - "I"
+    - "J"
+    - "K"
+    - "L"
+    - "M"
+    - "N"
+    - "O"
+    - "P"
+    - "Q"
+    - "R"
+    - "S"
+    - "T"
+    - "U"
+    - "V"
+    - "W"
+    - "X"
+    - "Y"
+    - "Z"
+    - "0"
+    - "1"
+    - "2"
+    - "3"
+    - "4"
+    - "5"
+    - "6"
+    - "7"
+    - "8"
+    - "9"
+  # Target network input size as [width, height] (9:16 crops: [36, 64] small, [45, 80] large).
+  input_size: [36, 64]
+  in_channels: 1
+  normalize_labels_upper: true
+  image_extensions: [".png"]
+  # Local manifest column mapping.
+  id_col: "crop_id"
+  path_col: "path"
+  label_col: "label"
+  group_col: "group_id"
+  type_col: "char_type"
