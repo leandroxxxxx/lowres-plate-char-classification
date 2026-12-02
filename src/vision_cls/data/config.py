@@ -21,7 +21,7 @@ VALID_TRENDS = {"decreasing", "increasing"}
 
 @dataclass
 class EdaConfig:
-    """Raw-data exploratory analysis and diagnostic plot settings."""
+    """Raw-data exploratory analysis settings."""
 
     min_samples_threshold: int | None = None
     orig_w_col: str | None = None
@@ -34,8 +34,6 @@ class EdaConfig:
     monotonicity_threshold: float = 0.5
     n_quantile_bands: int = 4
     top_groups_to_plot: int = 4
-    save_plots: bool = True
-    show_plots: bool = False
 
     def __post_init__(self) -> None:
         if self.min_samples_threshold is not None and self.min_samples_threshold <= 0:
@@ -74,14 +72,10 @@ class EdaConfig:
 
 @dataclass
 class EdaJobConfig:
-    """Combined dataset + EDA configuration for running the EDA stage."""
+    """Combined dataset + EDA configuration for running raw-data exploratory analysis."""
 
     dataset: DatasetConfig = field(default_factory=DatasetConfig)
     eda: EdaConfig = field(default_factory=EdaConfig)
-
-    @property
-    def output_dir(self) -> Path:
-        return self.dataset.paths.artifacts_path / "eda"
 
     def to_dict(self) -> dict[str, Any]:
         return convert_tuples_to_lists(asdict(self))

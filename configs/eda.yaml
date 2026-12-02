@@ -16,5 +16,3 @@ eda:
   monotonicity_threshold: 0.5
   n_quantile_bands: 4
   top_groups_to_plot: 4
-  save_plots: true
-  show_plots: false

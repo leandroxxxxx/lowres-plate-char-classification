@@ -1,4 +1,8 @@
-"""Diagnostic plots for raw-data exploratory data analysis (EDA)."""
+"""Diagnostic plots for raw-data exploratory data analysis (EDA).
+
+All plotting functions display inline by default (ideal for Jupyter notebooks) and
+optionally save to disk when `save_path` is provided.
+"""
 
 from __future__ import annotations
 
@@ -16,9 +20,9 @@ from vision_cls.utils.io import ensure_dir
 def _finalize_figure(
     fig: plt.Figure,
     save_path: Path | None = None,
-    show: bool = False,
+    show: bool = True,
 ) -> Path | None:
-    """Save and/or display a matplotlib figure, then close it to free memory."""
+    """Save and/or display a matplotlib figure cleanly without duplicate notebook renders."""
     fig.tight_layout()
     if save_path is not None:
         ensure_dir(save_path.parent)
@@ -48,7 +52,7 @@ def plot_class_counts(
     normalize_upper: bool = True,
     min_samples_threshold: int | None = None,
     save_path: Path | None = None,
-    show: bool = False,
+    show: bool = True,
 ) -> Path | None:
     """Plot bar chart of raw sample counts per class, highlighting scarce classes."""
     labels = df[label_col].dropna().astype(str).str.strip()
@@ -84,7 +88,7 @@ def plot_size_and_ratio_histograms(
     aspect_ratio_col: str = "aspect_ratio",
     expected_aspect_ratio: float | None = None,
     save_path: Path | None = None,
-    show: bool = False,
+    show: bool = True,
 ) -> Path | None:
     """Plot histograms for the configured size feature and image aspect ratio."""
     has_size = size_col is not None and size_col in df.columns
@@ -139,7 +143,7 @@ def plot_class_extremes_grid(
     normalize_upper: bool = True,
     classes_per_row: int = 5,
     save_path: Path | None = None,
-    show: bool = False,
+    show: bool = True,
 ) -> Path | None:
     """Plot highest-value vs. lowest-value image examples for each present class.
 
@@ -209,7 +213,7 @@ def plot_top_group_trends(
     value_col: str,
     top_k: int = 4,
     save_path: Path | None = None,
-    show: bool = False,
+    show: bool = True,
 ) -> Path | None:
     """Plot median numeric feature trajectory along order_col for the largest groups."""
     sub = df[[group_col, order_col, value_col]].copy()
@@ -238,17 +242,17 @@ def plot_top_group_trends(
     return _finalize_figure(fig, save_path=save_path, show=show)
 
 
-def generate_eda_plots(
+def show_eda_plots(
     df: pd.DataFrame,
     config: EdaJobConfig,
-    output_dir: str | Path,
     resolved_col: str = "resolved_path",
-    show: bool = False,
+    output_dir: str | Path | None = None,
+    show: bool = True,
 ) -> list[Path]:
-    """Generate and save all applicable raw-data EDA plots for the given configuration."""
+    """Render all applicable EDA plots inline and optionally save them when `output_dir` is set."""
     data_cfg = config.dataset.data
     eda_cfg = config.eda
-    out_dir = ensure_dir(output_dir)
+    out_dir = ensure_dir(output_dir) if output_dir is not None else None
     saved: list[Path] = []
 
     p1 = plot_class_counts(
@@ -256,7 +260,7 @@ def generate_eda_plots(
         label_col=data_cfg.label_col,
         normalize_upper=data_cfg.normalize_labels_upper,
         min_samples_threshold=eda_cfg.min_samples_threshold,
-        save_path=out_dir / "class_counts.png",
+        save_path=(out_dir / "class_counts.png") if out_dir else None,
         show=show,
     )
     if p1 is not None:
@@ -267,7 +271,7 @@ def generate_eda_plots(
         size_col=eda_cfg.size_feature_col,
         target_height=data_cfg.input_h,
         expected_aspect_ratio=eda_cfg.expected_aspect_ratio,
-        save_path=out_dir / "size_and_aspect_ratio.png",
+        save_path=(out_dir / "size_and_aspect_ratio.png") if out_dir else None,
         show=show,
     )
     if p2 is not None:
@@ -280,7 +284,7 @@ def generate_eda_plots(
         sort_col=eda_cfg.size_feature_col,
         in_channels=data_cfg.in_channels,
         normalize_upper=data_cfg.normalize_labels_upper,
-        save_path=out_dir / "class_extremes_grid.png",
+        save_path=(out_dir / "class_extremes_grid.png") if out_dir else None,
         show=show,
     )
     if p3 is not None:
@@ -301,7 +305,7 @@ def generate_eda_plots(
             order_col=eda_cfg.order_col,
             value_col=eda_cfg.size_feature_col,
             top_k=eda_cfg.top_groups_to_plot,
-            save_path=out_dir / "top_group_trends.png",
+            save_path=(out_dir / "top_group_trends.png") if out_dir else None,
             show=show,
         )
         if p4 is not None:

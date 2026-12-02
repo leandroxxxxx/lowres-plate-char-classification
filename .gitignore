@@ -29,8 +29,9 @@ artifacts/*
 *.pth
 *.ckpt
 
-# Jupyter / Colab checkpoints
+# Jupyter / Colab checkpoints and throwaway scratch notebooks
 .ipynb_checkpoints/
+notebooks/scratch/
 
 # OS / editor noise
 .DS_Store

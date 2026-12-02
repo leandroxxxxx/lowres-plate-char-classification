@@ -11,9 +11,10 @@ This repository is being incrementally refactored from an exploratory Google Col
 ## Design Philosophy
 
 - **Problem-agnostic package (`src/vision_cls/`):** Core utilities, configuration schemas, EDA, preprocessing, training, and evaluation avoid hardcoding license-plate assumptions so the package can be reused across other image classification projects.
+- **Thin notebooks for visual stages (`notebooks/`):** Exploratory stages such as raw-data EDA and error analysis are presented in clean Jupyter notebooks that only import and invoke functions from `src/vision_cls/`, keeping reusable logic out of notebook cells. Official notebooks in `notebooks/` are version-controlled (preferably cleared of heavy outputs before committing), while throwaway experiments go in `notebooks/scratch/` (gitignored).
 - **Single-responsibility configs (`configs/`):** Shared dataset/path definitions live in `configs/dataset.yaml`, stage configs live in dedicated YAML files (`eda.yaml`, `preprocessing.yaml`, `evaluation.yaml`), and `configs/training/` holds experiment-specific training YAMLs (`baseline.yaml`, etc.).
 - **Lean base dependencies + heavy training stack isolated:** `pyproject.toml` holds common lightweight packages (`numpy`, `pandas`, `scikit-learn`, `opencv-python`, `Pillow`, `matplotlib`, `PyYAML`) for offline EDA, preprocessing, and evaluation. Heavy deep-learning packages (`keras`, `tensorflow`) live separately in `src/vision_cls/training/requirements.txt`.
-- **Strict stage separation:** Raw-data validation & EDA, pre-training preprocessing & normalization, model training, and evaluation are isolated into independent stages communicating through artifacts.
+- **Strict stage separation:** Raw-data validation & EDA, pre-training preprocessing & normalization, model training, and evaluation are isolated into independent stages.
 
 ## Dataset & Active Classes
 
@@ -42,15 +43,13 @@ For development tools (`pytest`, `ruff`):
 pip install -e ".[dev]"
 ```
 
-## Quickstart — Raw Data EDA (Offline)
+## Quickstart — Raw Data EDA (Offline Notebook)
 
-Place `manifest.csv` and the `img/` folder under `data/` (or update `configs/dataset.yaml`), then run:
+Place `manifest.csv` and the `img/` folder under `data/` (or update `configs/dataset.yaml`), then open and run:
 
-```bash
-python scripts/run_eda.py --config configs/eda.yaml
-```
+- [notebooks/01_eda.ipynb](notebooks/01_eda.ipynb)
 
-This runs read-only integrity checks and exploratory diagnostics without modifying raw data, saving `artifacts/eda/eda_report.json` and diagnostic plots to `artifacts/eda/`.
+The notebook runs read-only integrity checks and exploratory diagnostics from `vision_cls.data` and renders tables and figures inline without modifying raw data or writing unnecessary EDA artifacts to disk.
 
 ## Project Structure
 
@@ -65,10 +64,10 @@ lowres-plate-char-classification/
 │   ├── evaluation.yaml                   # Metrics, quantile bands & expected confused pairs
 │   └── training/
 │       └── baseline.yaml                 # Experiment-specific model & training hyperparameters
+├── notebooks/
+│   └── 01_eda.ipynb                      # Thin notebook calling vision_cls for raw-data EDA
 ├── data/                                 # Local raw manifest and images (gitignored)
-├── artifacts/                            # EDA reports, plots, splits, checkpoints & metrics (gitignored)
-├── scripts/
-│   └── run_eda.py                        # CLI entrypoint for raw-data validation & EDA
+├── artifacts/                            # Reusable stage outputs: splits, normalization, checkpoints (gitignored)
 ├── src/
 │   └── vision_cls/
 │       ├── __init__.py
@@ -81,7 +80,7 @@ lowres-plate-char-classification/
 │       │   ├── raw_loader.py             # Read-only local manifest loading & image resolution
 │       │   └── eda.py                    # Pure raw-data EDA metrics & integrity checks
 │       ├── visualization/
-│       │   └── eda_plots.py              # Diagnostic EDA figures saved to disk
+│       │   └── eda_plots.py              # Inline diagnostic EDA figures (with optional save)
 │       ├── preprocessing/
 │       │   └── config.py                 # Preprocessing/split/normalization config schema
 │       ├── training/
@@ -99,7 +98,7 @@ lowres-plate-char-classification/
 ## Refactoring Progress
 
 - [x] **Part 1 — Project Foundation:** Generic `vision_cls` package layout, lean common `pyproject.toml`, isolated training `requirements.txt`, separated per-stage configs, and core utilities.
-- [x] **Part 2 — Raw Data Loading & EDA:** Read-only local manifest validation, image path resolution, missing/scarce class detection, image header & geometry inspection, group monotonicity analysis, EDA plots, and `scripts/run_eda.py`.
+- [x] **Part 2 — Raw Data Loading & EDA:** Read-only local manifest validation, image path resolution, missing/scarce class detection, image header & geometry inspection, group monotonicity analysis, inline EDA plots, and thin `notebooks/01_eda.ipynb`.
 - [ ] **Part 3 — Preprocessing & Normalization (Pre-training):** Label cleanup & manual class exclusion, label-to-index encoding, group/stratified splits, deterministic resizing, train-only normalization stats & dataset preparation.
-- [ ] **Part 4 — Models & Training (Keras):** Keras model builders, training pipeline, callbacks, optional class weighting & training CLI.
-- [ ] **Part 5 — Evaluation, Error Analysis, Baselines & Tests:** Test metrics, degradation/quantile bands, confusion & error analysis, classical baselines (kNN/LogReg) & `pytest` test suite.
+- [ ] **Part 4 — Models & Training (Keras):** Keras model builders, training pipeline, callbacks, optional class weighting & training workflow.
+- [ ] **Part 5 — Evaluation, Error Analysis, Baselines & Tests:** Test metrics, degradation/quantile bands, confusion & error analysis notebook, classical baselines (kNN/LogReg) & `pytest` test suite.
