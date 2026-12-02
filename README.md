@@ -13,7 +13,7 @@ This repository is being incrementally refactored from an exploratory Google Col
 - **Problem-agnostic package (`src/vision_cls/`):** Core utilities, configuration schemas, EDA, preprocessing, training, and evaluation avoid hardcoding license-plate assumptions so the package can be reused across other image classification projects.
 - **Thin notebooks for visual stages (`notebooks/`):** Exploratory stages such as raw-data EDA and error analysis are presented in clean Jupyter notebooks that only import and invoke functions from `src/vision_cls/`, keeping reusable logic out of notebook cells. Official notebooks in `notebooks/` are version-controlled (preferably cleared of heavy outputs before committing), while throwaway experiments go in `notebooks/scratch/` (gitignored).
 - **Single-responsibility configs (`configs/`):** Shared dataset/path definitions live in `configs/dataset.yaml`, stage configs live in dedicated YAML files (`eda.yaml`, `preprocessing.yaml`, `evaluation.yaml`), and `configs/training/` holds experiment-specific training YAMLs (`baseline.yaml`, etc.).
-- **Lean base dependencies + heavy training stack isolated:** `pyproject.toml` holds common lightweight packages (`numpy`, `pandas`, `scikit-learn`, `opencv-python`, `Pillow`, `matplotlib`, `PyYAML`) for offline EDA, preprocessing, and evaluation. Heavy deep-learning packages (`keras`, `tensorflow`) live separately in `src/vision_cls/training/requirements.txt`.
+- **Lean base dependencies + optional extras in `pyproject.toml`:** Base installation keeps only lightweight common packages (`numpy`, `pandas`, `scikit-learn`, `opencv-python`, `Pillow`, `matplotlib`, `PyYAML`) for offline EDA, preprocessing, and evaluation. Heavy deep-learning packages (`keras`, `tensorflow`) live under `[project.optional-dependencies] training` and are installed only when needed.
 - **Strict stage separation:** Raw-data validation & EDA, pre-training preprocessing & normalization, model training, and evaluation are isolated into independent stages.
 
 ## Dataset & Active Classes
@@ -34,13 +34,19 @@ pip install -r requirements.txt
 ### 2. Training dependencies (only when training models, e.g. GPU/online environment)
 
 ```bash
-pip install -r src/vision_cls/training/requirements.txt
+pip install -e ".[training]"
 ```
 
 For development tools (`pytest`, `ruff`, `jupytext`):
 
 ```bash
 pip install -e ".[dev]"
+```
+
+To install everything (base + training + dev):
+
+```bash
+pip install -e ".[all]"
 ```
 
 ## Quickstart — Raw Data EDA (Offline Notebook)
@@ -89,8 +95,7 @@ lowres-plate-char-classification/
 │       ├── preprocessing/
 │       │   └── config.py                 # Preprocessing/split/normalization config schema
 │       ├── training/
-│       │   ├── config.py                 # Model & training config schema
-│       │   └── requirements.txt          # Heavy training-only packages (keras, tensorflow)
+│       │   └── config.py                 # Model & training config schema
 │       └── evaluation/
 │           └── config.py                 # Evaluation config schema
 ├── tests/                                # Automated pytest suite (planned)
@@ -102,7 +107,7 @@ lowres-plate-char-classification/
 
 ## Refactoring Progress
 
-- [x] **Part 1 — Project Foundation:** Generic `vision_cls` package layout, lean common `pyproject.toml`, isolated training `requirements.txt`, separated per-stage configs, and core utilities.
+- [x] **Part 1 — Project Foundation:** Generic `vision_cls` package layout, `pyproject.toml` with optional `[training]` / `[dev]` extras, separated per-stage configs, and core utilities.
 - [x] **Part 2 — Raw Data Loading & EDA:** Read-only local manifest validation, image path resolution, missing/scarce class detection, image header & geometry inspection, group monotonicity analysis, inline EDA plots, and thin `notebooks/01_eda.ipynb`.
 - [ ] **Part 3 — Preprocessing & Normalization (Pre-training):** Label cleanup & manual class exclusion, label-to-index encoding, group/stratified splits, deterministic resizing, train-only normalization stats & dataset preparation.
 - [ ] **Part 4 — Models & Training (Keras):** Keras model builders, training pipeline, callbacks, optional class weighting & training workflow.

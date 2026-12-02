@@ -1,3 +1,0 @@
-# Heavy deep-learning dependencies needed only for the training stage (e.g. GPU/online environment).
-keras>=3.0.0
-tensorflow>=2.16.0

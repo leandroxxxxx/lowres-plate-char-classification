@@ -9,8 +9,6 @@ description = "Modular, problem-agnostic image classification pipeline."
 readme = "README.md"
 requires-python = ">=3.10"
 # Common lightweight dependencies shared across offline EDA, preprocessing, and evaluation.
-# Heavy deep-learning dependencies (Keras, TensorFlow) live in src/vision_cls/training/requirements.txt
-# so offline workflows avoid downloading large training stacks.
 dependencies = [
     "numpy>=1.24.0",
     "pandas>=2.0.0",
@@ -19,14 +17,21 @@ dependencies = [
     "Pillow>=10.0.0",
     "matplotlib>=3.7.0",
     "PyYAML>=6.0",
-    "ipykernel"
 ]
 
 [project.optional-dependencies]
+# Heavy deep-learning stack, installed only when training models (e.g. `pip install -e ".[training]"`).
+training = [
+    "keras>=3.0.0",
+    "tensorflow>=2.16.0",
+]
 dev = [
     "pytest>=8.0.0",
     "ruff>=0.4.0",
     "jupytext>=1.16.0",
+]
+all = [
+    "vision-cls[training,dev]",
 ]
 
 [tool.setuptools.packages.find]
