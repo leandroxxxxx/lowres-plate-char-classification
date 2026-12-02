@@ -37,7 +37,7 @@ pip install -r requirements.txt
 pip install -r src/vision_cls/training/requirements.txt
 ```
 
-For development tools (`pytest`, `ruff`):
+For development tools (`pytest`, `ruff`, `jupytext`):
 
 ```bash
 pip install -e ".[dev]"
@@ -45,11 +45,14 @@ pip install -e ".[dev]"
 
 ## Quickstart — Raw Data EDA (Offline Notebook)
 
-Place `manifest.csv` and the `img/` folder under `data/` (or update `configs/dataset.yaml`), then open and run:
+Place `manifest.csv` and the `img/` folder under `data/` (or update `configs/dataset.yaml`), then open and run either:
 
-- [notebooks/01_eda.ipynb](notebooks/01_eda.ipynb)
+- [notebooks/01_eda.ipynb](notebooks/01_eda.ipynb) *(standard Jupyter notebook)*
+- [notebooks/01_eda.py](notebooks/01_eda.py) *(paired Jupytext `py:percent` version — editable as plain Python and runnable interactively in VS Code / Jupyter)*
 
-The notebook runs read-only integrity checks and exploratory diagnostics from `vision_cls.data` and renders tables and figures inline without modifying raw data or writing unnecessary EDA artifacts to disk.
+Each cell calls a single high-level function from `vision_cls.visualization.eda_report` to display tables and plots inline without modifying raw data.
+
+> If you install `jupytext` (`pip install -e ".[dev]"`), you can keep both files synced with `jupytext --sync notebooks/01_eda.ipynb`.
 
 ## Project Structure
 
@@ -65,7 +68,8 @@ lowres-plate-char-classification/
 │   └── training/
 │       └── baseline.yaml                 # Experiment-specific model & training hyperparameters
 ├── notebooks/
-│   └── 01_eda.ipynb                      # Thin notebook calling vision_cls for raw-data EDA
+│   ├── 01_eda.ipynb                      # Minimal presentation notebook calling eda_report
+│   └── 01_eda.py                         # Paired Jupytext (py:percent) version of 01_eda.ipynb
 ├── data/                                 # Local raw manifest and images (gitignored)
 ├── artifacts/                            # Reusable stage outputs: splits, normalization, checkpoints (gitignored)
 ├── src/
@@ -80,7 +84,8 @@ lowres-plate-char-classification/
 │       │   ├── raw_loader.py             # Read-only local manifest loading & image resolution
 │       │   └── eda.py                    # Pure raw-data EDA metrics & integrity checks
 │       ├── visualization/
-│       │   └── eda_plots.py              # Inline diagnostic EDA figures (with optional save)
+│       │   ├── eda_plots.py              # Inline diagnostic EDA figures (with optional save)
+│       │   └── eda_report.py             # High-level notebook presentation helpers (1-line cells)
 │       ├── preprocessing/
 │       │   └── config.py                 # Preprocessing/split/normalization config schema
 │       ├── training/
